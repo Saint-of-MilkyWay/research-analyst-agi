@@ -1,0 +1,89 @@
+metadata:
+  task_id: "lm-arena-gap-fix-20260316-094500"
+  created_at: "2026-03-16T01:45:00Z"
+  design_doc: "designs/gap_analysis_fix-v1.md"
+  rationale_doc: "docs/RATIONALE.md"
+
+context:
+  project: "lm-arena-research"
+  module: "gap_analysis_fix"
+  summary: |
+    Fix the local-first comparison bug, make browser/Crawlee support boundaries honest,
+    and improve Windows/VMware readiness messaging without adding unsupported automation.
+  design_summary: |
+    # Gap Analysis Fix Design
+    ## Rationality
+    The repo already has a solid research-engine core, but its core local workflow is broken by a judge-selection bug and its Crawlee/browser story is fragmented. This module exists to restore the documented offline-first behavior, tighten the supported CLI surface, and make supervised browser/Crawlee integration more coherent for future Windows/VMware use.
+
+    ## Architecture
+    - Input: existing Python CLI, comparison engine, browser/Crawlee artifacts, test suite.
+    - Output: fixed local-first compare flow, clearer browser/capture behavior, improved docs/tests for supported workflows.
+    - Dependencies: Python test suite, existing `lm_arena_research` package, optional Node/Crawlee sidecar.
+
+    ## Design Summary
+    - Preserve the three-layer architecture.
+    - `compare.py` must only use API judging when credentials/config are actually available; otherwise it must use heuristics.
+    - CLI should expose an honest supported default and avoid implying full browser automation works when it is known to be blocked.
+    - Keep Crawlee artifacts as supervised/experimental unless a clean DB import path is added.
+    - Favor minimal, high-confidence edits that make the documented workflow true again.
+
+    ## Implementation Plan
+    1. Fix judge availability detection and add/adjust tests so local compare works without API keys.
+    2. Review CLI/browser wording and behavior to make unsupported/experimental paths explicit.
+    3. Add a small integration bridge or documentation note for Crawlee outputs if practical without expanding scope too much.
+    4. Run tests and summarize exact changes.
+
+    ## Constraints
+    - Do not implement CAPTCHA bypass, stealth, or vote manipulation.
+    - Must preserve manual/supervised workflow honesty.
+    - Must keep the project usable without API keys.
+    - No TODO stubs in final code.
+
+task:
+  description: |
+    Patch the existing lm-arena-research repo in place.
+    Focus on restoring the documented local-first workflow and tightening product boundaries.
+  files_to_modify:
+    - "lm_arena_research/compare.py"
+    - "lm_arena_research/cli.py"
+    - "README.md"
+    - "tests/test_ingest_cli.py"
+    - "tests/test_arena.py"
+
+constraints:
+  must_not:
+    - "Do not add anti-bot bypass, CAPTCHA solving, stealth, or vote manipulation."
+    - "Do not claim fully autonomous Arena browser automation works if the repo evidence says it does not."
+    - "Do not leave TODO/FIXME stubs in touched files."
+  must_preserve:
+    - "Existing three-layer architecture."
+    - "Manual/supervised capture as the safe default."
+  patterns_to_follow:
+    - "Prefer minimal, high-confidence edits."
+    - "Keep the project usable on Python 3.9+."
+
+acceptance_criteria:
+  - description: "`python3 -m pytest -q` passes in the repo."
+    verification: "test"
+  - description: "`compare-prompt` works without API keys by using heuristics."
+    verification: "test"
+  - description: "Touched docs/CLI messaging honestly describe browser/Crawlee limitations and supervised workflow."
+    verification: "review"
+  - description: "No TODO/FIXME comments remain in touched files."
+    verification: "review"
+
+implementation_hints:
+  approach: |
+    Keep scope tight: fix the local-first bug first, then improve honesty/ergonomics around browser/Crawlee paths.
+    If adding a tiny bridge for Crawlee output import is too invasive, prefer clear docs over half-integrated code.
+
+output_requirements:
+  tests: "required"
+  documentation: "required"
+  summary: "required"
+
+exceptions:
+  allow_todos: false
+  allow_schema_changes: false
+  allow_new_deps: false
+  reason: ""

@@ -1,0 +1,90 @@
+metadata:
+  design_doc: /Users/openclawmacos/research-analyst-agi/designs/equity-research-agent-v2-concrete-architecture.md
+  rationale_doc: /Users/openclawmacos/.openclaw/workspace/HANDOFF_PROTOCOL.md
+
+context:
+  design_summary: |
+    From the architecture spec:
+    - Orchestrator owns state transitions and pipeline control.
+    - The system goal is to take a live investment hypothesis, collect and structure evidence,
+      build a base/bull/bear model, generate a report, and improve itself through evaluation.
+    - Hypothesis Lab outputs hypothesis.json, questions.md, falsification_map.json.
+    - Evidence Engine outputs evidence_registry.json, source_notes.md, contradictions.json.
+    - Modeling Engine outputs model_state.json, scenario_table.json, valuation_bridge.json,
+      assumptions_ledger.json.
+    - Debate Engine performs internal adversarial review.
+    - Report Studio must not invent analysis; it formats validated structured outputs.
+    - Skill Memory and Self-Improvement form the learning/evaluation loop.
+    - Design rule: outputs should be auditable and tied to sources/assumptions/transformations.
+
+    Current gap to close:
+    - research queries can still be answered directly without forcing the orchestrator pipeline.
+    - LLM backends should prefer a local, reliable backend (OpenCode) instead of Gemini-first.
+
+  related_files:
+    - /Users/openclawmacos/research-analyst-agi/v2/src/orchestrator/__init__.py
+    - /Users/openclawmacos/research-analyst-agi/v2/src/hypothesis_lab/__init__.py
+    - /Users/openclawmacos/research-analyst-agi/v2/src/modeling_engine/__init__.py
+    - /Users/openclawmacos/research-analyst-agi/v2/src/self_improvement/__init__.py
+    - /Users/openclawmacos/research-analyst-agi/v2/src/evidence_engine/__init__.py
+    - /Users/openclawmacos/.openclaw/workspace/tools/handoff-check/handoff-wrapper.py
+
+task:
+  description: |
+    Implement research-pipeline enforcement with OpenCode as the primary LLM backend.
+
+    Specifically:
+    1. Add a shared LLM backend utility module in v2/src that centralizes backend selection and JSON extraction.
+       The backend priority must be: opencode -> codex -> gemini -> openai.
+    2. Update HypothesisLab, ModelingEngine, and SelfImprovementEngine to use the shared backend helper
+       instead of their duplicated local backend logic.
+    3. Add a research wrapper CLI that forces execution through Orchestrator.run() for investment/research tasks,
+       logs runs, and returns artifact paths / status in a structured way.
+    4. Add tests for the shared backend JSON extraction / prioritization behavior and for the wrapper's fail-closed
+       behavior where feasible without network dependence.
+    5. Keep the implementation production-safe: do not fake successful research output if pipeline stages fail.
+
+  files_to_modify:
+    - /Users/openclawmacos/research-analyst-agi/v2/src/hypothesis_lab/__init__.py
+    - /Users/openclawmacos/research-analyst-agi/v2/src/modeling_engine/__init__.py
+    - /Users/openclawmacos/research-analyst-agi/v2/src/self_improvement/__init__.py
+    - /Users/openclawmacos/research-analyst-agi/v2/src/orchestrator/__init__.py
+
+  files_to_create:
+    - /Users/openclawmacos/research-analyst-agi/v2/src/llm_backends/__init__.py
+    - /Users/openclawmacos/research-analyst-agi/tests/test_llm_backends.py
+    - /Users/openclawmacos/research-analyst-agi/tests/test_research_wrapper.py
+    - /Users/openclawmacos/.openclaw/workspace/tools/research-wrapper/research-wrapper.py
+
+constraints:
+  must_not:
+    - Do not reintroduce duplicate PTY / JSON parsing helpers inside individual modules if a shared helper exists.
+    - Do not silently fall back to manual reasoning paths in code.
+    - Do not require external hosted APIs as the primary backend.
+    - Do not add placeholder TODOs or half-implemented stubs.
+  must_preserve:
+    - Preserve public module responsibilities and existing artifact formats where possible.
+    - Preserve Orchestrator as the controller of stage order; OpenCode should power LLM calls, not replace orchestration.
+    - Preserve fail-closed semantics: if a pipeline stage fails, the wrapper should report failure rather than fabricate output.
+  patterns_to_follow:
+    - Small focused helper module for shared backend logic.
+    - Clear logging.
+    - Deterministic tests with monkeypatching/mocking instead of real backend/network calls.
+
+acceptance_criteria:
+  - criterion: Shared LLM backend module exists and prefers opencode over codex, gemini, and openai.
+    verification: code_review
+  - criterion: HypothesisLab, ModelingEngine, and SelfImprovementEngine use the shared helper and compile.
+    verification: py_compile
+  - criterion: Research wrapper CLI executes Orchestrator.run(), emits structured status, and fails closed on exceptions.
+    verification: unit_test
+  - criterion: Tests cover JSON object extraction / template rejection and wrapper failure reporting.
+    verification: unit_test
+  - criterion: No TODO stubs remain in touched files.
+    verification: grep
+
+implementation_hints:
+  - The shared backend helper should expose a function like call_llm_json(prompt, workspace, timeout=..., prefer_backend=None).
+  - For OpenCode, use its CLI in a way consistent with installed behavior in this environment.
+  - Wrapper output can be JSON with job_id/status/output_paths; human-readable mode is fine too.
+  - If current code already partially implements some of this, audit/fix/finish it rather than rewriting blindly.

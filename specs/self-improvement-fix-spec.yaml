@@ -1,0 +1,80 @@
+metadata:
+  task_id: "self-improvement-fix-001"
+  created_at: "2026-03-16T09:45:00Z"
+  design_doc: "designs/equity-research-agent-v2-concrete-architecture.md"
+
+context:
+  project: "research-analyst-agi"
+  module: "self_improvement"
+  summary: |
+    Fix the self_improvement module to have a proper run() entry point method.
+    The review loop flagged this module as missing key methods.
+
+design_summary: |
+  ## Self-Improvement Module (from design doc)
+  
+  Responsibilities:
+  - Propose skill mutations
+  - Run benchmarks to validate mutations
+  - Evaluate promotion based on benchmark results
+  - Gate promotion on repeatability + improvement thresholds
+  
+  Current Issue:
+  - Has `propose_and_evaluate()` but not `run()`
+  - Review loop expects `run()` as the standard entry point
+
+task:
+  description: |
+    Add a `run()` method to the SelfImprovement class that serves as the
+    primary entry point. This method should:
+    
+    1. Accept a skill to potentially mutate
+    2. Call `propose_and_evaluate()` internally
+    3. Return the evaluation result
+    
+    Keep the existing `propose_and_evaluate()` method intact.
+    
+  files_to_modify:
+    - path: "v2/src/self_improvement/__init__.py"
+      action: "modify"
+
+constraints:
+  must_not:
+    - "DO NOT remove or rename existing methods"
+    - "DO NOT add TODO comments"
+    - "DO NOT change the class interface significantly"
+    
+  must_preserve:
+    - "All existing methods and their signatures"
+    - "Existing LLM integration patterns"
+
+acceptance_criteria:
+  - criterion: "SelfImprovement class has a run() method"
+    verification: "review"
+  - criterion: "run() method calls propose_and_evaluate() internally"
+    verification: "review"
+  - criterion: "run() returns a proper result object"
+    verification: "test"
+  - criterion: "No TODO comments added"
+    verification: "review"
+
+implementation_hints:
+  approach: |
+    Add a simple wrapper method:
+    
+    ```python
+    def run(self, skill: Skill) -> PromotionDecision:
+        """
+        Primary entry point for self-improvement workflow.
+        
+        1. Proposes mutations for the given skill
+        2. Evaluates each mutation against benchmarks
+        3. Returns promotion decision
+        """
+        return self.propose_and_evaluate(skill)
+    ```
+
+output_requirements:
+  tests: "optional"
+  documentation: "optional"
+  summary: "required"

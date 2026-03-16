@@ -1,0 +1,145 @@
+metadata:
+  task_id: "research-enforcement-impl-20260316"
+  created_at: "2026-03-16T03:51:00Z"
+  design_doc: /Users/openclawmacos/research-analyst-agi/designs/equity-research-agent-v2-concrete-architecture.md
+  rationale_doc: "Enforce OpenCode-first research pipeline execution"
+
+context:
+  project: research-analyst-agi
+  module: llm_backends
+  summary: |
+    Implement research-pipeline enforcement with OpenCode as the primary LLM backend.
+    The goal is to make the research pipeline reliable, enforceable, and fail-closed.
+
+design_summary: |
+  From the architecture spec:
+  - Orchestrator owns state transitions and pipeline control
+  - Hypothesis Lab, Modeling Engine, Self-Improvement need LLM calls
+  - Currently each module has duplicated backend logic with Gemini-first priority
+  - This causes fragility and allows silent fallback to manual reasoning
+
+  Required changes:
+  1. Create shared LLM backend module with OpenCode-first priority
+  2. Refactor modules to use shared backend
+  3. Create research wrapper that forces orchestrator execution
+  4. Add tests for fail-closed behavior
+
+task:
+  description: |
+    Implement research-pipeline enforcement with OpenCode as primary LLM backend.
+    
+    Part 1: Create v2/src/llm_backends/__init__.py
+    - Function: call_llm_json(prompt, workspace, timeout=180, prefer_backend=None)
+    - Backend priority: opencode -> codex -> gemini -> openai
+    - PTY execution for opencode/codex
+    - JSON extraction with template rejection
+    - Clear error messages on failure
+    
+    Part 2: Update v2/src/hypothesis_lab/__init__.py
+    - Remove duplicated _call_llm_json, _run_with_pty, _extract_json_object
+    - Import and use shared backend: from v2.src.llm_backends import call_llm_json
+    - Keep all other logic unchanged
+    
+    Part 3: Update v2/src/modeling_engine/__init__.py
+    - Same as Part 2
+    
+    Part 4: Update v2/src/self_improvement/__init__.py
+    - Same as Part 2
+    
+    Part 5: Create research wrapper at tools/research-wrapper/research-wrapper.py
+    - CLI: --ticker, --thesis, --json
+    - Calls Orchestrator.run()
+    - Returns structured result with artifact paths
+    - Fails closed: no fake output on failure
+    - Logs to research_log.yaml
+
+  files_to_modify:
+    - path: /Users/openclawmacos/research-analyst-agi/v2/src/hypothesis_lab/__init__.py
+      action: modify
+      description: Use shared backend
+    - path: /Users/openclawmacos/research-analyst-agi/v2/src/modeling_engine/__init__.py
+      action: modify
+      description: Use shared backend
+    - path: /Users/openclawmacos/research-analyst-agi/v2/src/self_improvement/__init__.py
+      action: modify
+      description: Use shared backend
+
+  files_to_create:
+    - path: /Users/openclawmacos/research-analyst-agi/v2/src/llm_backends/__init__.py
+      action: create
+      description: Shared LLM backend module
+    - path: /Users/openclawmacos/.openclaw/workspace/tools/research-wrapper/research-wrapper.py
+      action: create
+      description: Research enforcement wrapper
+    - path: /Users/openclawmacos/research-analyst-agi/tests/test_llm_backends.py
+      action: create
+      description: Tests for backend module
+
+constraints:
+  must_not:
+    - "Do not break existing module behavior"
+    - "Do not introduce new external dependencies"
+    - "Do not leave TODO stubs"
+    - "Do not silently catch errors and return fake data"
+  must_preserve:
+    - "All existing module public interfaces"
+    - "Artifact output formats"
+    - "Error propagation behavior"
+  patterns_to_follow:
+    - "Use pathlib for paths"
+    - "Match existing code style"
+    - "Clear docstrings"
+
+acceptance_criteria:
+  - criterion: "v2/src/llm_backends/__init__.py exists with call_llm_json function"
+    verification: "code_review"
+  - criterion: "Backend priority is opencode -> codex -> gemini -> openai"
+    verification: "code_review"
+  - criterion: "HypothesisLab uses shared backend and compiles"
+    verification: "py_compile"
+  - criterion: "ModelingEngine uses shared backend and compiles"
+    verification: "py_compile"
+  - criterion: "SelfImprovementEngine uses shared backend and compiles"
+    verification: "py_compile"
+  - criterion: "Research wrapper exists and calls Orchestrator.run()"
+    verification: "code_review"
+  - criterion: "Tests exist for JSON extraction and backend priority"
+    verification: "file_exists"
+  - criterion: "No TODO stubs in any touched file"
+    verification: "grep"
+
+implementation_hints:
+  llm_backends_module: |
+    Structure:
+    - call_llm_json(prompt, workspace, timeout, prefer_backend) -> dict
+    - _build_backend_candidates(prefer) -> list[tuple[str, list[str]]]
+    - _run_backend(backend, command, workspace, timeout) -> str
+    - _run_with_pty(command, cwd, timeout) -> str
+    - _extract_json_object(raw_text) -> dict
+    - _looks_like_template(obj) -> bool
+    
+    Priority order: opencode, codex, gemini, openai
+    
+  module_update_pattern: |
+    Replace:
+      def _call_llm_json(self, prompt): ...
+      def _run_with_pty(self, command, timeout): ...
+      def _extract_json_object(self, raw_text): ...
+    
+    With:
+      from v2.src.llm_backends import call_llm_json
+      
+      def _call_llm_json(self, prompt):
+          return call_llm_json(prompt, workspace=self.workspace)
+    
+    Remove the PTY and JSON extraction methods entirely.
+
+  research_wrapper: |
+    Structure:
+    - parse args (--ticker, --thesis, --json)
+    - from v2.src.orchestrator import Orchestrator
+    - orch = Orchestrator(ticker, thesis)
+    - try: meta = orch.run()
+    - except: log failure, return error
+    - return structured result with artifact paths
+    - log to research_log.yaml

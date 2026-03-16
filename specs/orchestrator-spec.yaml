@@ -1,0 +1,212 @@
+metadata:
+  task_id: "orchestrator-20260316-002129"
+  created_at: "2026-03-16T00:21:29.336540Z"
+  design_doc: "designs/equity-research-agent-v2-concrete-architecture.md"
+  rationale_doc: "none"
+
+context:
+  project: "research-analyst-agi"
+  module: "orchestrator"
+  summary: |
+    Implement Orchestrator to coordinate all modules and manage job execution
+
+design_summary: |
+  # Equity Research Agent v2 — Concrete Architecture Spec
+  ## Core design principle
+  **Outer loop:** PaperClaw  
+  **Memory loop:** AutoSkill  
+  **Improvement loop:** OpenEvolve  
+  **Experiment loop:** autoresearch
+  In one sentence:
+  **Run a disciplined research pipeline, store reusable analyst skills, mutate workflow variants in sandbox, and only promote changes that win on explicit evaluation.**
+  ---
+  ## 1. System goals
+  The system should:
+  1. take a **live investment hypothesis**
+  2. collect and structure evidence
+  3. build a **base / bull / bear** model
+  4. generate a high-quality research report
+  5. learn from good and bad runs
+  6. improve itself only through **benchmark-gated promotion**
+  ---
+  ## 2. Top-level modules
+  ### A. Hypothesis Lab
+  Owns thesis formation and falsification.
+  **Inputs**
+  - user prompt / hypothesis
+  - ticker / company / theme
+  - prior related theses
+  - retrieved analyst skills
+  **Outputs**
+  - `hypothesis.json`
+  - `questions.md`
+  - `falsification_map.json`
+  **Responsibilities**
+  - decompose thesis into claims
+  - identify key unknowns
+  - define disconfirming evidence
+  - define catalysts / risks / milestones
+  - assign confidence per claim
+  ---
+  ### B. Evidence Engine
+  Owns source gathering and evidence normalization.
+  **Inputs**
+  - ticker
+  - hypothesis claims
+  - source policies
+  - retrieval skills
+  **Outputs**
+  - `evidence_registry.json`
+  - `source_notes.md`
+  - `contradictions.json`
+  **Responsibilities**
+  - ingest filings, transcripts, news, estimates, alt-data, prior notes
+  - assign provenance to every fact
+  - score evidence quality
+  - detect conflicting evidence
+  - track stale vs fresh data
+  **Evidence schema**
+  Each evidence item should contain:
+  - source type
+  - source date
+  - source URL / file
+  - quoted snippet
+  - normalized claim
+  - linked thesis claim
+  - confidence
+  - contradiction tags
+  ---
+  ### C. Modeling Engine
+  Owns the actual analytical model.
+  **Inputs**
+  - hypothesis claims
+  - evidence registry
+  - prior model templates
+  - analyst skills
+  **Outputs**
+  - `model_state.json`
+  - `scenario_table.json`
+  - `valuation_bridge.json`
+  - `assumptions_ledger.json`
+  **Responsibilities**
+  - build base / bull / bear scenarios
+  - bridge revenue, margin, capex, FCF, valuation
+  - track assumptions explicitly
+  - run sensitivity analysis
+  - surface what assumptions matter most
+  **Design rule**
+  Every output number must map back to:
+  - a cited source
+  - an analyst assumption
+  - or a modeled transformation
+  No orphan numbers.
+  ---
+  ### D. Debate / Challenge Engine
+  Owns internal adversarial review.
+  **Inputs**
+  - hypothesis
+  - evidence
+  - model state
+  - report draft
+  **Outputs**
+  - `challenge_log.md`
+  - `revisions.json`
+  - `red_team_findings.json`
+  **Responsibilities**
+  - attack weak assumptions
+  - search for missing negatives
+  - detect narrative overreach
+  - identify places where confidence exceeds evidence
+  **Sub-roles**
+  - bull advocate
+  - bear advocate
+  - risk officer
+  - method auditor
+  ---
+  ### E. Report Studio
+  Owns final communication layer.
+  **Inputs**
+  - hypothesis state
+  - evidence registry
+  - scenario outputs
+  - chart/table data
+  - LaTeX template
+  **Outputs**
+  - `report.tex`
+  - `charts/`
+  - `tables/`
+  - `report.pdf`
+  **Responsibilities**
+  - render Morgan-Stanley-style report format
+  - standardize titles, sidebars, tables, conclusions
+  - keep presentation separate from reasoning
+  - ensure every table/chart is generated from structured data
+  **Rule**
+  The report layer **must not invent analysis**. It only formats validated structured outputs.
+  ---
+  ### F. Skill Memory Layer
+  Owns reusable analyst skill extraction.
+  **Inputs**
+  - successful runs
+  - user feedback
+  - challenge/revision traces
+  - historical conversations / archived work
+  **Outputs**
+  - versioned skills
+  - retrieval index
+  - skill usage stats
+  **Responsibilities**
+  - extract reusable workflows/preferences
+  - merge duplicate skills
+  - version and retrieve skills
+  - separate user-style skills from truth-seeking skills
+  **Skill types**
+  1. **Preference skills**
+     - report tone
+     - format preferences
+     - preferred table style
+  2. **Process skills**
+     - how to falsify a thesis
+     - how to che
+
+task:
+  description: |
+    Implement Orchestrator to coordinate all modules and manage job execution
+  files_to_modify:
+    - path: "v2/src/orchestrator/__init__.py"
+      action: "modify"
+      description: "Auto-discovered candidate file"
+
+constraints:
+  must_not:
+    - "Do not leave TODO or FIXME comments"
+    - "Do not return placeholder empty values unless explicitly intended"
+    - "Do not silently change public schemas or interfaces"
+  must_preserve:
+    - "Existing file layout unless redesign is requested"
+  patterns_to_follow:
+    - "Match existing style and type hints"
+
+acceptance_criteria:
+  - criterion: "Implementation replaces any existing stub logic"
+    verification: "review"
+  - criterion: "Code is syntactically valid"
+    verification: "test"
+  - criterion: "No TODO/FIXME comments remain in touched files"
+    verification: "review"
+
+implementation_hints:
+  approach: |
+    Use the discovered design summary as the source of truth.
+    If the design doc is broad, implement only the scope relevant to orchestrator.
+
+output_requirements:
+  tests: "optional"
+  documentation: "optional"
+  summary: "required"
+
+exceptions:
+  allow_todos: false
+  allow_schema_changes: false
+  allow_new_deps: false
+  reason: ""

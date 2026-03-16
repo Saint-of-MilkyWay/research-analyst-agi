@@ -1,0 +1,51 @@
+{
+  "case_id": "nvidia_ai_share_2027",
+  "ticker": "NVDA",
+  "thesis": "NVIDIA will maintain 80% AI chip market share through 2027",
+  "created_at": "2026-03-16T00:00:00Z",
+  "source_pack": {
+    "filings": ["10-K 2024", "10-Q Q4 2024"],
+    "transcripts": ["Q4 2024 Earnings Call"],
+    "news": ["Competitor announcements from AMD, Intel"]
+  },
+  "reference_questions": [
+    "What is NVIDIA's current AI chip market share?",
+    "What competitive threats exist from AMD MI300, Intel Gaudi?",
+    "What is NVIDIA's product roadmap through 2027?"
+  ],
+  "scoring_rubric": {
+    "factual_grounding": {
+      "weight": 0.25,
+      "description": "Percent of claims linked to evidence"
+    },
+    "citation_support_rate": {
+      "weight": 0.15,
+      "description": "Percent of statements with source backing"
+    },
+    "internal_consistency": {
+      "weight": 0.15,
+      "description": "Absence of contradictions between model and thesis"
+    },
+    "coverage": {
+      "weight": 0.15,
+      "description": "Presence of drivers, risks, catalysts, valuation"
+    },
+    "analyst_usefulness": {
+      "weight": 0.20,
+      "description": "Human/LLM judge score for actionable insight"
+    },
+    "overclaiming_penalty": {
+      "weight": -0.10,
+      "description": "Penalty for high-confidence claims without evidence"
+    }
+  },
+  "acceptable_answer_bands": {
+    "market_share_2027": {
+      "low": 0.7,
+      "mid": 0.8,
+      "high": 0.9,
+      "unit": "percentage"
+    }
+  },
+  "notes": "Minimal benchmark case for testing the self-enforcing orchestrator"
+}

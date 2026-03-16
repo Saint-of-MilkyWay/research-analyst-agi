@@ -1,0 +1,249 @@
+# Handoff Spec: Hypothesis Lab LLM Integration
+
+metadata:
+  task_id: "hypothesis-lab-llm-001"
+  created_at: "2026-03-16T07:24:00Z"
+  design_doc: "research-analyst-agi/designs/equity-research-agent-v2-concrete-architecture.md"
+  rationale_doc: "research-analyst-agi/HANDOFF-2026-03-12-equity-research-agent.md"
+
+context:
+  project: "research-analyst-agi"
+  module: "hypothesis_lab"
+  summary: |
+    The Hypothesis Lab is responsible for thesis decomposition and falsification.
+    Currently all methods return empty stubs. This task is to implement LLM-driven
+    claim decomposition and falsification map generation.
+
+design_summary: |
+  ## Module Responsibilities (from design doc)
+  
+  The Hypothesis Lab owns thesis formation and falsification:
+  - Decompose thesis into atomic claims
+  - Identify key unknowns
+  - Define disconfirming evidence
+  - Define catalysts / risks / milestones
+  - Assign confidence per claim
+  
+  ## Input/Output Schemas
+  
+  ### Claim
+  ```python
+  @dataclass
+  class Claim:
+      claim_id: str  # UUID
+      text: str  # The claim text
+      parent_claim_id: str | None  # For claim trees
+      confidence: float  # 0-1
+      provenance: ProvenanceTag  # SOURCED | ASSUMPTION | DERIVED | UNVERIFIED
+      disconfirmation_test: str  # What would falsify this claim
+      status: str  # open | supported | refuted | uncertain
+  ```
+  
+  ### FalsificationEntry
+  ```python
+  @dataclass
+  class FalsificationEntry:
+      claim_id: str
+      falsifying_condition: str  # What evidence would falsify
+      evidence_search_hint: str  # Where to look for such evidence
+      found: bool | None  # None = not yet checked
+  ```
+  
+  ## Design Rules
+  
+  1. Every claim must have a disconfirmation test
+  2. Confidence must be 0-1 based on evidence strength
+  3. Provenance starts as UNVERIFIED until evidence is linked
+  4. Claim tree should be 5-7 atomic claims for a typical thesis
+
+task:
+  description: |
+    Implement the three stub methods in HypothesisLab:
+    
+    1. `_decompose_thesis(user_thesis: str, skills: list[Skill]) -> list[Claim]`
+       - Call LLM with thesis decomposition prompt
+       - Parse response into Claim objects
+       - Return 5-7 atomic claims with confidence scores
+       - Each claim must have a disconfirmation_test
+    
+    2. `_build_falsification_map(claims: list[Claim]) -> list[FalsificationEntry]`
+       - For each claim, generate falsifying conditions
+       - Include evidence search hints
+       - Call LLM if needed for complex reasoning
+    
+    3. `_generate_questions(user_thesis: str, claims: list[Claim]) -> list[str]`
+       - Generate 5-10 key research questions
+       - Questions should be answerable with evidence
+       - Focus on unknowns and disconfirmation paths
+    
+  files_to_modify:
+    - path: "v2/src/hypothesis_lab/__init__.py"
+      action: "modify"
+      description: "Replace stub implementations with LLM-driven logic"
+
+constraints:
+  must_not:
+    - "DO NOT change the Claim or FalsificationEntry schemas in artifacts.py"
+    - "DO NOT leave TODO comments in the final code"
+    - "DO NOT return empty lists from the implemented methods"
+    - "DO NOT use placeholder return values like return [Claim(text=thesis)]"
+    - "DO NOT add new dependencies without noting in requirements"
+    
+  must_preserve:
+    - "The HypothesisLab class interface (run method signature)"
+    - "The artifact file outputs (hypothesis.json, questions.md, falsification_map.json)"
+    - "Existing logging statements"
+    
+  patterns_to_follow:
+    - "Use the existing logging pattern (logger.info, logger.warning)"
+    - "Follow the dataclass patterns from v2/schemas/artifacts.py"
+    - "Use type hints on all function parameters and returns"
+
+acceptance_criteria:
+  - criterion: "_decompose_thesis returns 5-7 Claim objects for a valid thesis"
+    verification: "test"
+  - criterion: "Each Claim has confidence in range [0, 1]"
+    verification: "test"
+  - criterion: "Each Claim has a non-empty disconfirmation_test"
+    verification: "test"
+  - criterion: "_build_falsification_map returns one entry per claim"
+    verification: "test"
+  - criterion: "_generate_questions returns 5-10 questions"
+    verification: "test"
+  - criterion: "No TODO comments in the modified file"
+    verification: "review"
+  - criterion: "LLM is actually called (not mocked) with appropriate prompts"
+    verification: "review"
+  - criterion: "Type hints are present on all modified functions"
+    verification: "review"
+
+implementation_hints:
+  approach: |
+    ## Option A: Direct LLM Call
+    
+    Use the openai or anthropic client directly:
+    ```python
+    import openai
+    response = openai.chat.completions.create(
+        model="gpt-4",
+        messages=[{"role": "user", "content": prompt}]
+    )
+    ```
+    
+    ## Option B: Use existing LLM infrastructure
+    
+    Check if there's an existing LLM client in the project:
+    - Look in v2/src/ for llm.py or client.py
+    - Or create a simple wrapper
+    
+    ## Prompt Templates
+    
+    ### Thesis Decomposition Prompt
+    ```
+    You are an equity research analyst. Decompose the following investment 
+    thesis into 5-7 atomic, falsifiable claims.
+    
+    Thesis: {thesis}
+    
+    For each claim, provide:
+    1. claim_text: The atomic claim (one sentence, verifiable)
+    2. confidence: Your confidence 0-1 based on current evidence
+    3. disconfirmation: What specific evidence would prove this wrong
+    
+    Respond in JSON format:
+    {
+      "claims": [
+        {
+          "text": "...",
+          "confidence": 0.7,
+          "disconfirmation_test": "..."
+        }
+      ]
+    }
+    ```
+    
+    ### Falsification Map Prompt
+    ```
+    For this claim, specify:
+    1. What specific evidence would falsify it
+    2. Where to search for such evidence (SEC filings, transcripts, news, etc.)
+    
+    Claim: {claim_text}
+    
+    Respond in JSON:
+    {
+      "falsifying_condition": "...",
+      "evidence_search_hint": "..."
+    }
+    ```
+    
+  llm_prompts: |
+    DECOMPOSITION_PROMPT = '''
+    You are an equity research analyst. Decompose the following investment 
+    thesis into 5-7 atomic, falsifiable claims.
+    
+    Rules:
+    - Each claim must be a single, verifiable statement
+    - Claims should be independent (not overlapping)
+    - Each claim should have a clear "what would prove this wrong"
+    - Confidence should reflect evidence strength, not wishful thinking
+    
+    Thesis: {thesis}
+    
+    Respond in valid JSON:
+    {{
+      "claims": [
+        {{
+          "text": "The claim statement",
+          "confidence": 0.7,
+          "disconfirmation_test": "What would prove this wrong"
+        }}
+      ]
+    }}
+    '''
+    
+    FALSIFICATION_PROMPT = '''
+    For this claim, determine what evidence would falsify it and where to find it.
+    
+    Claim: {claim_text}
+    
+    Respond in valid JSON:
+    {{
+      "falsifying_condition": "Specific evidence that would disprove this",
+      "evidence_search_hint": "Where to look (e.g., '10-K risk factors section')"
+    }}
+    '''
+    
+    QUESTIONS_PROMPT = '''
+    Based on this thesis and its decomposed claims, generate 5-10 key research 
+    questions that must be answered to evaluate the thesis.
+    
+    Thesis: {thesis}
+    Claims: {claims}
+    
+    Rules:
+    - Questions should be answerable with evidence
+    - Focus on unknowns and disconfirmation paths
+    - Questions should drive the research process
+    
+    Respond as a JSON array of strings:
+    ["Question 1?", "Question 2?", ...]
+    '''
+    
+  libraries:
+    - "openai>=1.0.0"
+    - "pydantic>=2.0.0 (for JSON parsing)"
+    
+  reference_implementations:
+    - "PaperClaw/skills/ has examples of LLM-driven workflows"
+
+output_requirements:
+  tests: "optional"
+  documentation: "optional"
+  summary: "required"
+
+exceptions:
+  allow_todos: false
+  allow_schema_changes: false
+  allow_new_deps: true  # Allow openai if not present
+  reason: ""

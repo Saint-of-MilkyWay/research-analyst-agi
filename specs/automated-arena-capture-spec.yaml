@@ -1,0 +1,98 @@
+metadata:
+  task_id: "automated-arena-capture-20260316-103000"
+  created_at: "2026-03-16T02:30:00Z"
+  design_doc: "designs/automated_arena_capture-v1.md"
+  rationale_doc: "docs/RATIONALE.md"
+
+context:
+  project: "lm-arena-research"
+  module: "automated_arena_capture"
+  summary: |
+    Build a fully automated Arena capture pipeline using Crawlee + Playwright
+    with direct DB integration.
+  design_summary: |
+    # Automated Arena Capture Design
+    ## Rationality
+    The previous supervised/manual workflow is too fragile for practical use. Build a fully automated, end-to-end Arena capture pipeline using Crawlee + Playwright.
+
+    ## Architecture
+    - Input: Prompt text, session configuration
+    - Output: Captured battle stored in SQLite DB, ready for comparison
+    - Dependencies: Node.js + Crawlee + Playwright, Python bridge for DB integration
+
+    ## Design Summary
+    1. Crawlee-first automation with PlaywrightCrawler
+    2. Session persistence via userDataDir
+    3. Blocker detection with configurable timeout
+    4. DB integration via JSON output + Python CLI
+    5. Single-command UX
+
+    ## Implementation Plan
+    1. Create scripts/arena_capture.js using Crawlee
+    2. Add session persistence
+    3. Implement blocker detection
+    4. Output structured JSON
+    5. Add Python CLI command arena-auto-capture
+    6. Update documentation
+
+    ## Constraints
+    - Do NOT implement CAPTCHA solving or Turnstile bypass
+    - Do NOT use stealth evasion that violates ToS
+    - MUST preserve honest documentation
+    - MUST work with existing DB schema
+    - No TODO stubs
+
+task:
+  description: |
+    Build a fully automated Arena capture pipeline that runs end-to-end.
+  files_to_modify:
+    - "scripts/arena_capture.js"
+    - "package.json"
+    - "lm_arena_research/cli.py"
+    - "lm_arena_research/browser.py"
+    - "README.md"
+    - "tests/test_arena.py"
+
+constraints:
+  must_not:
+    - "Do NOT implement CAPTCHA solving or Turnstile bypass"
+    - "Do NOT use stealth evasion techniques that violate ToS"
+    - "Do NOT leave TODO/FIXME stubs"
+  must_preserve:
+    - "Existing DB schema and comparison workflow"
+    - "Honest documentation about limitations"
+  patterns_to_follow:
+    - "Use Crawlee PlaywrightCrawler as the automation foundation"
+    - "Output structured JSON for Python integration"
+
+acceptance_criteria:
+  - description: "npm run capture -- --prompt 'test' opens browser and captures output"
+    verification: "test"
+  - description: "Output JSON is structured with prompt, response_a, response_b fields"
+    verification: "test"
+  - description: "Python CLI arena-auto-capture command integrates with DB"
+    verification: "test"
+  - description: "README documents the automated workflow"
+    verification: "review"
+  - description: "No TODO/FIXME comments in touched files"
+    verification: "review"
+
+implementation_hints:
+  approach: |
+    Use the existing crawlee_arena.js as a starting point but make it robust:
+    - Add session persistence
+    - Better blocker detection
+    - Cleaner output format
+    - Python CLI integration
+    The goal is single-command automation with minimal friction.
+
+output_requirements:
+  tests: "required"
+  documentation: "required"
+  summary: "required"
+
+exceptions:
+  allow_todos: false
+  allow_schema_changes: false
+  allow_new_deps: true
+  reason: "Crawlee and Playwright are already dependencies; may need additional integration packages"

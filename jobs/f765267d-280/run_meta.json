@@ -1,0 +1,13 @@
+{
+  "job_id": "f765267d-280",
+  "ticker": "INTC",
+  "user_thesis": "Intel Foundry will achieve break-even by year-end 2027",
+  "status": "failed",
+  "created_at": "2026-03-16T05:01:35.502144",
+  "updated_at": "2026-03-16T05:01:35.503784",
+  "checkpoints": [
+    "workspace_created"
+  ],
+  "error": "LLM returned 0 usable claims; expected at least 5",
+  "eval_metrics": null
+}

@@ -1,0 +1,86 @@
+metadata:
+  task_id: "handoff-wrapper-pty-fix-20260316"
+  created_at: "2026-03-16T03:45:00Z"
+  design_doc: "none - tooling fix"
+  rationale_doc: "none"
+
+context:
+  project: "openclaw-workspace-tools"
+  module: "handoff-wrapper"
+  summary: |
+    Fix the handoff-wrapper.py to properly support PTY-backed OpenCode execution.
+    Currently it uses plain subprocess.run() which doesn't work for interactive CLIs.
+    The coding-agent skill explicitly requires PTY for OpenCode.
+
+design_summary: |
+  Current issue: handoff-wrapper.py line ~48 does:
+    proc = subprocess.run(
+        ["opencode", "run", "--format", "json", prompt],
+        cwd=str(project),
+        capture_output=True,
+        text=True,
+    )
+  
+  This is wrong because OpenCode requires PTY for interactive terminal apps.
+  
+  Required fix:
+  1. Add a PTY-backed execution helper for OpenCode/Codex
+  2. Use it in run_delegate()
+  3. Handle timeouts cleanly
+  4. Capture combined stdout/stderr robustly
+  5. Support multi-target verification (--output can be specified multiple times)
+
+task:
+  description: |
+    Refactor handoff-wrapper.py to:
+    1. Add PTY-backed execution for OpenCode
+    2. Support multiple --output paths for verification
+    3. Make it robust and production-ready
+    
+  files_to_modify:
+    - path: "/Users/openclawmacos/.openclaw/workspace/tools/handoff-check/handoff-wrapper.py"
+      action: "modify"
+      description: "Main wrapper file to fix"
+
+constraints:
+  must_not:
+    - "Do not break existing preflight/verify/log behavior"
+    - "Do not introduce new dependencies beyond stdlib"
+    - "Do not remove --skip-preflight, --skip-verify, --skip-log flags"
+  must_preserve:
+    - "All existing CLI arguments"
+    - "Logging format and location"
+    - "Exit code semantics (0=success, non-zero=failure)"
+  patterns_to_follow:
+    - "Match existing code style"
+    - "Use pathlib for paths"
+    - "Keep functions small and focused"
+
+acceptance_criteria:
+  - criterion: "PTY-backed execution helper exists and is used for OpenCode"
+    verification: "code_review"
+  - criterion: "Wrapper handles OpenCode execution with timeout and output capture"
+    verification: "code_review"
+  - criterion: "Multi-output verification supported via repeated --output flags"
+    verification: "code_review"
+  - criterion: "No TODO stubs remain"
+    verification: "grep"
+  - criterion: "Script compiles without errors"
+    verification: "py_compile"
+
+implementation_hints:
+  pty_helper: |
+    Use os.openpty() / pty.openpty() to create master/slave FDs.
+    Spawn subprocess with stdin/stdout/stderr connected to slave.
+    Read from master FD with select() and timeout handling.
+    Drain remaining output after process exits.
+  
+  multi_output: |
+    Change argparse to accept --output multiple times:
+      ap.add_argument("--output", action="append", default=[])
+    Then verify all specified paths instead of hardcoded one.
+
+  timeout_handling: |
+    Use select() with timeout parameter.
+    Track remaining time and decrement per iteration.
+    Kill process if timeout expires.
